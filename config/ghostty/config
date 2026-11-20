@@ -13,6 +13,9 @@ shell-integration-features = no-cursor,sudo,title,ssh-env,ssh-terminfo
 cursor-text = #000000
 mouse-hide-while-typing = true
 
+# Copy to both clipboards (system and primary clipboard) on Linux, and only the system clipboard on macOS. (Available since: 1.4.0)
+copy-on-select = both
+
 auto-update = check
 
 # Desktop alert when a command over 5s finishes in an unfocused surface (1.3+).
