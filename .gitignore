@@ -12,3 +12,6 @@ vendor/
 
 # Backup files
 backup/
+
+# Machine-specific Ghostty overrides
+config/ghostty/local.config

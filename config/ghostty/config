@@ -43,3 +43,6 @@ keybind = cmd+e=toggle_quick_terminal
 
 # Fix general slow performance on Linux (https://github.com/ghostty-org/ghostty/discussions/3224)
 async-backend = epoll
+
+# Machine-specific overrides, not tracked in git (see .gitignore). "?" = optional, so a missing file (e.g. macOS) is fine.
+config-file = ?local.config
