@@ -1,7 +1,8 @@
 # Uncomment to profile zsh startup
 # zmodload zsh/zprof
 
-export DOTFILES_BASE="$HOME/dotfiles"
+# Resolve the repo from this file's symlink target, so the clone can live anywhere
+export DOTFILES_BASE="${${(%):-%x}:A:h:h}"
 
 # Load core configs before oh-my-zsh, so its mise plugin puts mise tools first in PATH
 [[ -r "$DOTFILES_BASE/zsh/env.sh" ]] && source "$DOTFILES_BASE/zsh/env.sh"
