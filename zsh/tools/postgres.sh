@@ -1,7 +1,8 @@
 #!/bin/bash
 
-if command -v brew >/dev/null 2>&1; then
-  export PATH="$PATH:/opt/homebrew/opt/libpq/bin"
+# HOMEBREW_PREFIX comes from `brew shellenv` in zprofile (/opt/homebrew, /usr/local or linuxbrew)
+if [[ -n "${HOMEBREW_PREFIX:-}" ]]; then
+  export PATH="$PATH:$HOMEBREW_PREFIX/opt/libpq/bin"
 fi
 
 export PGHOST=localhost
