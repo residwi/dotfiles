@@ -8,7 +8,7 @@ alias vim='nvim'
 alias redis-cli="docker run -it --rm redis:alpine redis-cli -h host.docker.internal -p 6379"
 
 tools() {
-  docker compose -f "${DEVELOPMENT_TOOLS_PATH}/compose.yaml" "$@"
+  docker compose -f "${DOTFILES_BASE}/tools/compose.yaml" "$@"
 }
 
 # Export a .env file into the current shell; a function, since a script cannot change its parent's env
