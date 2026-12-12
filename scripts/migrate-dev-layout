@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# One-time move to the ~/Code layout. Run once per machine, then delete this script.
+#   ~/Development/web/* and ~/labs/*  -> ~/Code/
+#   ~/Development/tools               -> ${XDG_DATA_HOME:-~/.local/share}/dev-tools
+# Dry run by default; pass --apply to act. Only mv and rmdir; nothing is deleted.
+# Exit: 0 done (or nothing to do), 1 refused before any change, 2 done but tools data not moved.
+# Keep bash 3.2 compatible (macOS /bin/bash).
+set -u
+
+apply=0
+[ "${1:-}" = "--apply" ] && apply=1
+CODE=$HOME/Code
+DATA=${XDG_DATA_HOME:-$HOME/.local/share}/dev-tools
+OLD_TOOLS=$HOME/Development/tools
+status=0
+
+act() {
+	if [ "$apply" -eq 1 ]; then
+		echo "$*"
+		"$@"
+	else
+		echo "would: $*"
+	fi
+}
+# Claude Code names project dirs after the path, with every non-alphanumeric char as '-'
+enc() { printf '%s' "$1" | sed 's/[^A-Za-z0-9]/-/g'; }
+
+srcs=()
+for parent in "$HOME/Development/web" "$HOME/labs"; do
+	for s in "$parent"/* "$parent"/.[!.]*; do
+		[ -e "$s" ] && srcs+=("$s")
+	done
+done
+
+if [ ${#srcs[@]} -eq 0 ] && [ ! -d "$OLD_TOOLS" ]; then
+	echo "nothing to do"
+	exit 0
+fi
+
+# refuse before touching anything
+bad=0
+for s in ${srcs[@]+"${srcs[@]}"}; do
+	if [ -e "$CODE/$(basename "$s")" ]; then
+		echo "refuse: $CODE/$(basename "$s") already exists (from $s)" >&2
+		bad=1
+	fi
+done
+dups=$(for s in ${srcs[@]+"${srcs[@]}"}; do basename "$s"; done | sort | uniq -d)
+if [ -n "$dups" ]; then
+	echo "refuse: same name in ~/Development/web and ~/labs: $dups" >&2
+	bad=1
+fi
+[ "$bad" -eq 0 ] || exit 1
+
+[ ${#srcs[@]} -gt 0 ] && act mkdir -p "$CODE"
+for s in ${srcs[@]+"${srcs[@]}"}; do
+	name=$(basename "$s")
+	dst=$CODE/$name
+	act mv "$s" "$dst"
+
+	# worktrees still record the old paths; point git at the moved ones
+	if [ "$apply" -eq 1 ] && [ -d "$dst/.git" ]; then
+		wts=()
+		while IFS= read -r wt; do
+			case $wt in "$s"/*) wts+=("$dst${wt#"$s"}") ;; esac
+		done < <(git -C "$dst" worktree list --porcelain | sed -n 's/^worktree //p')
+		git -C "$dst" worktree repair ${wts[@]+"${wts[@]}"}
+	fi
+
+	# Claude Code memory/transcripts: the repo itself and worktrees inside it ("/." -> "--")
+	old=$(enc "$s")
+	new=$(enc "$dst")
+	for d in "$HOME/.claude/projects/$old" "$HOME/.claude/projects/$old"--*; do
+		[ -d "$d" ] || continue
+		target=$HOME/.claude/projects/$new${d#"$HOME/.claude/projects/$old"}
+		if [ -e "$target" ]; then
+			echo "warn: skip $d, $target exists" >&2
+		else
+			act mv "$d" "$target"
+		fi
+	done
+done
+
+if [ ! -d "$OLD_TOOLS" ]; then
+	echo "tools data: nothing to move"
+elif [ -e "$DATA" ]; then
+	echo "tools data: not moved, $DATA already exists" >&2
+	status=2
+elif command -v docker >/dev/null && [ -n "$(docker compose -p tools ps -q 2>/dev/null)" ]; then
+	echo "tools data: not moved, containers are running; run 'tools down' and re-run" >&2
+	status=2
+else
+	act mkdir -p "$(dirname "$DATA")"
+	act mv "$OLD_TOOLS" "$DATA"
+fi
+
+for d in "$HOME/Development/web" "$HOME/Development" "$HOME/labs"; do
+	[ -d "$d" ] || continue
+	if [ "$apply" -eq 0 ]; then
+		echo "would: rmdir $d (if empty)"
+	elif [ -z "$(ls -A "$d")" ]; then
+		act rmdir "$d"
+	else
+		echo "warn: $d is not empty, left in place" >&2
+	fi
+done
+
+command -v xdg-user-dirs-update >/dev/null && act xdg-user-dirs-update --set PROJECTS "$CODE"
+
+cat >&2 <<'EOF'
+note: these still remember old paths; fix by hand if you need them:
+  - nvim auto-session sessions
+  - mise trust (re-run `mise trust` in moved repos that have mise.toml)
+  - IDE recent projects
+  - ~/.claude.json per-project trust and MCP approvals
+EOF
+exit "$status"

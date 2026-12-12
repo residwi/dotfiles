@@ -33,6 +33,7 @@ dotfiles/
 │   ├── tmux.conf
 │   ├── gitconfig, gitignore, aliases, editorconfig, ...
 ├── bin/                  # utility scripts
+├── scripts/              # one-time scripts (migrate-dev-layout)
 ├── tests/                # bash tests for bin/ and scripts/
 ├── gnupg/                # gpg-agent.conf (macOS: pinentry-mac, SSH support)
 ├── zsh/                  # zshrc, zprofile, path/env helpers
@@ -59,6 +60,20 @@ Enables external repositories (Docker CE repo, ghostty COPR, mise COPR), then in
 | `zsh/zshrc`         | `~/.zshrc`        |
 | `zsh/zprofile`      | `~/.zprofile`     |
 | `gnupg/gpg-agent.conf` | `~/.gnupg/gpg-agent.conf` (macOS only) |
+
+## Development layout
+
+Same on macOS and Fedora:
+
+| Path | Contents |
+| --- | --- |
+| `~/Code/<project>` | personal repos and learning material, flat |
+| `~/Code/<project>/.worktrees/<name>` | worktrees made by superpowers (git-ignored globally) |
+| `~/Code/<project>/.claude/worktrees/<name>` | worktrees made by Claude Code (git-ignored globally) |
+| `~/Work/<project>` | work repos; their worktrees are sibling folders |
+| `~/.local/share/dev-tools` | data for the `tools` docker compose services |
+
+One-time move from the old `~/Development/web`, `~/labs` and `~/Development/tools`: run `scripts/migrate-dev-layout` (dry run), then `scripts/migrate-dev-layout --apply`. Stop containers first with `tools down`.
 
 ## Sessionizer
 
