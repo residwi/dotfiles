@@ -19,3 +19,7 @@ Thumbs.db
 .ruby-version
 .tools-versions
 mise.local.toml
+
+# nested git worktrees (superpowers / Claude Code)
+.worktrees/
+.claude/worktrees/
