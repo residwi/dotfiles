@@ -29,9 +29,11 @@ dotfiles/
 │   ├── ghostty/
 │   ├── mise/
 │   ├── nvim/             # git submodule -> residwi/nvim-configs
+│   ├── tmux-sessionizer/ # sessionizer search paths
 │   ├── tmux.conf
 │   ├── gitconfig, gitignore, aliases, editorconfig, ...
 ├── bin/                  # utility scripts
+├── tests/                # bash tests for bin/ and scripts/
 ├── gnupg/                # gpg-agent.conf (macOS: pinentry-mac, SSH support)
 ├── zsh/                  # zshrc, zprofile, path/env helpers
 └── tools/
@@ -57,6 +59,14 @@ Enables external repositories (Docker CE repo, ghostty COPR, mise COPR), then in
 | `zsh/zshrc`         | `~/.zshrc`        |
 | `zsh/zprofile`      | `~/.zprofile`     |
 | `gnupg/gpg-agent.conf` | `~/.gnupg/gpg-agent.conf` (macOS only) |
+
+## Sessionizer
+
+`prefix F` in tmux (or `tmux-sessionizer` in a shell) opens an fzf picker of project folders; the pick opens as its own tmux session.
+
+- Search paths live in `config/tmux-sessionizer/tmux-sessionizer.conf`: `TS_SEARCH_PATHS=(path[:depth] ...)`. Depth defaults to 1; `:0` adds the folder itself.
+- Every git worktree of a repo is listed as `repo/worktree` and gets its own session, wherever the worktree lives (`.worktrees/`, `.claude/worktrees/`, or a sibling folder).
+- Test: `bash tests/tmux-sessionizer_test.sh`
 
 ## Neovim
 

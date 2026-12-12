@@ -1,17 +1,83 @@
-#!/usr/bin/env sh
+#!/usr/bin/env bash
+# Pick a project folder or git worktree and open it as its own tmux session.
+# Search paths: ${XDG_CONFIG_HOME:-~/.config}/tmux-sessionizer/tmux-sessionizer.conf
+#   TS_SEARCH_PATHS=(~/Code ~/Work ~/dotfiles:0)   # path[:depth], :0 = the folder itself
+# Usage: tmux-sessionizer [--list | <path>]
+# Keep bash 3.2 compatible (macOS /bin/bash).
 
-if [ $# -eq 1 ]; then
-	selected=$1
-else
-	selected=$(find ~ ~/Work ~/Development/web -mindepth 1 -maxdepth 1 -type d | fzf)
-fi
+TS_SEARCH_PATHS=()
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/tmux-sessionizer/tmux-sessionizer.conf"
+# shellcheck source=/dev/null
+[ -f "$conf" ] && . "$conf"
+[ ${#TS_SEARCH_PATHS[@]} -gt 0 ] || TS_SEARCH_PATHS=(~/Code ~/Work ~/dotfiles:0)
 
-if [ -z "$selected" ]; then
+# tmux 3.7a+ keeps . and : in session names, but -t targets cannot address them
+sanitize() { printf '%s' "$1" | tr .: __; }
+
+# label<TAB>path for one candidate folder; a main repo expands to all its worktrees
+emit() {
+	local d=$1 main wt
+	if [ -d "$d/.git" ]; then
+		main=
+		git -C "$d" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p' | while IFS= read -r wt; do
+			[ -d "$wt" ] || continue # prunable: folder deleted
+			wt=$(cd "$wt" && pwd -P)
+			if [ -z "$main" ]; then
+				main=$(sanitize "$(basename "$wt")")
+				printf '%s\t%s\n' "$main" "$wt"
+			else
+				printf '%s/%s\t%s\n' "$main" "$(sanitize "$(basename "$wt")")" "$wt"
+			fi
+		done
+	elif [ -f "$d/.git" ]; then
+		main=$(git -C "$d" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+		main=$(dirname "$main")
+		printf '%s/%s\t%s\n' "$(sanitize "$(basename "$main")")" "$(sanitize "$(basename "$d")")" "$d"
+	else
+		printf '%s\t%s\n' "$(sanitize "$(basename "$d")")" "$d"
+	fi
+}
+
+list() {
+	local entry root depth d
+	for entry in "${TS_SEARCH_PATHS[@]}"; do
+		root=$entry depth=${TS_MAX_DEPTH:-1}
+		if [[ $entry =~ ^(.+):([0-9]+)$ ]]; then
+			root=${BASH_REMATCH[1]} depth=${BASH_REMATCH[2]}
+		fi
+		# shellcheck disable=SC2088 # a quoted ~ in the config is not expanded by bash
+		case $root in "~" | "~/"*) root=$HOME${root#\~} ;; esac
+		root=$(cd "$root" 2>/dev/null && pwd -P) || continue
+		if [ "$depth" -eq 0 ]; then
+			emit "$root"
+		else
+			find "$root" -mindepth 1 -maxdepth "$depth" -name '.*' -prune -o -type d -print | LC_ALL=C sort |
+				while IFS= read -r d; do emit "$d"; done
+		fi
+	done |
+		# one entry per path; a later folder whose label is taken gets its parent folder prefixed
+		awk -F'\t' -v OFS='\t' '
+			seen[$2]++ { next }
+			taken[$1] { n = split($2, p, "/"); pre = p[n - 1]; gsub(/[.:]/, "_", pre); $1 = pre "_" $1 }
+			{ taken[$1] = 1; print }' |
+		LC_ALL=C sort -t "$(printf '\t')" -k1,1
+}
+
+if [ "${1:-}" = "--list" ]; then
+	list
 	exit 0
 fi
 
-# tmux 3.7a+ keeps . and : in session names, but -t targets cannot address them
-selected_name=$(basename "$selected" | tr .: __)
+if [ $# -eq 1 ]; then
+	selected=$(cd "$1" && pwd -P) || exit 1
+	selected_name=$(list | awk -F'\t' -v p="$selected" '$2 == p { print $1; exit }')
+	[ -n "$selected_name" ] || selected_name=$(sanitize "$(basename "$selected")")
+else
+	choice=$(list | fzf --delimiter="$(printf '\t')" --with-nth=1)
+	[ -n "$choice" ] || exit 0
+	selected_name=${choice%%	*}
+	selected=${choice#*	}
+fi
 
 # "=" forces an exact match; plain -t foo also matches session foobar
 if [ -z "$TMUX" ]; then
