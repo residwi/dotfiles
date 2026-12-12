@@ -13,8 +13,10 @@ g() { git -c user.name=t -c user.email=t@t -c init.defaultBranch=main "$@" >/dev
 # fresh fake HOME; sets HOME and PATH
 setup() {
 	T=$(mktemp -d)
-	export HOME="$T/home"
-	mkdir -p "$HOME" "$T/stub"
+	# HOME behind a symlink, like macOS /var -> /private/var: git stores physical paths
+	mkdir -p "$T/real/home" "$T/stub"
+	ln -s "$T/real" "$T/link"
+	export HOME="$T/link/home"
 	cat >"$T/stub/docker" <<'EOF'
 #!/bin/sh
 [ "$*" = "compose -p tools ps -q" ] && printf '%s' "${DOCKER_PS:-}" && exit 0
@@ -118,6 +120,56 @@ run --apply
 check "leftover exit 0" [ "$code" -eq 0 ]
 check "leftover Development kept" [ -f "$HOME/Development/notes.txt" ]
 check "leftover warned" grep -q "not empty" <<<"$out"
+done_case
+
+# 8. sibling worktree inside a moved parent is repaired
+setup
+g -C "$HOME/Development/web/blog" worktree add "$HOME/Development/web/blog-wt" -b sib
+run --apply
+check "sibling exit 0" [ "$code" -eq 0 ]
+check "sibling worktree works" git -C "$HOME/Code/blog-wt" status --short
+check "no prunable worktree" [ -z "$(git -C "$HOME/Code/blog" worktree list --porcelain | grep prunable)" ]
+done_case
+
+# 9. .DS_Store in both parents does not block and is not moved
+setup
+touch "$HOME/Development/web/.DS_Store" "$HOME/labs/.DS_Store"
+run --apply
+check "DS_Store exit 0" [ "$code" -eq 0 ]
+check "repos moved despite DS_Store" [ -d "$HOME/Code/blog" ]
+check "DS_Store not moved" [ ! -e "$HOME/Code/.DS_Store" ]
+done_case
+
+# 10. names differing only in case refuse (case-insensitive APFS would overwrite)
+setup
+mkdir -p "$HOME/labs/Blog"
+before=$(tree)
+run --apply
+check "case dup exit 1" [ "$code" -eq 1 ]
+check "case dup moves nothing" [ "$before" = "$(tree)" ]
+done_case
+
+# 11. a failed mv is reported and skips that repo's Claude rename; a rerun finishes it
+setup
+chmod a-w "$HOME/Development/web"
+run --apply
+check "failed mv exit 3" [ "$code" -eq 3 ]
+check "failed repo not renamed in claude" [ -d "$HOME/.claude/projects/$(enc "$HOME/Development/web/blog")" ]
+chmod u+w "$HOME/Development/web"
+run --apply
+check "rerun after failure exit 0" [ "$code" -eq 0 ]
+check "rerun moved blog" [ -d "$HOME/Code/blog" ]
+check "rerun renamed claude" [ -d "$HOME/.claude/projects/$(enc "$HOME/Code/blog")" ]
+done_case
+
+# 12. resume after a run interrupted right after a mv
+setup
+mkdir -p "$HOME/Code"
+mv "$HOME/Development/web/blog" "$HOME/Code/blog"
+run --apply
+check "resume exit 0" [ "$code" -eq 0 ]
+check "resume repairs worktree" git -C "$HOME/Code/blog/.worktrees/feat" status --short
+check "resume renames claude" [ -d "$HOME/.claude/projects/$(enc "$HOME/Code/blog")" ]
 done_case
 
 [ "$fails" -eq 0 ] && echo PASS
