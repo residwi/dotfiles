@@ -7,3 +7,6 @@ elif [[ -x /home/linuxbrew/.linuxbrew/bin/brew ]]; then
 elif [[ -x "$HOME/.linuxbrew/bin/brew" ]]; then
   eval "$($HOME/.linuxbrew/bin/brew shellenv)"
 fi
+
+# Added by Kiri: its docker and kiri commands (kiri setup --uninstall removes this)
+case ":$PATH:" in *":$HOME/.kiri/bin:"*) ;; *) export PATH="$PATH:$HOME/.kiri/bin" ;; esac
