@@ -33,8 +33,7 @@ dotfiles/
 │   ├── tmux.conf
 │   ├── gitconfig, gitignore, aliases, editorconfig, ...
 ├── bin/                  # utility scripts
-├── scripts/              # one-time scripts (migrate-dev-layout)
-├── tests/                # bash tests for bin/ and scripts/
+├── tests/                # bash tests for bin/
 ├── gnupg/                # gpg-agent.conf (macOS: pinentry-mac, SSH support)
 ├── zsh/                  # zshrc, zprofile, path/env helpers
 └── tools/
@@ -72,8 +71,6 @@ Same on macOS and Fedora:
 | `~/Code/<project>/.claude/worktrees/<name>` | worktrees made by Claude Code (git-ignored globally) |
 | `~/Work/<project>` | work repos; their worktrees are sibling folders |
 | `~/.local/share/dev-tools` | data for the `tools` docker compose services |
-
-One-time move from the old `~/Development/web`, `~/labs` and `~/Development/tools`: run `scripts/migrate-dev-layout` (dry run), then `scripts/migrate-dev-layout --apply`. Stop containers first with `tools down`.
 
 ## Sessionizer
 
